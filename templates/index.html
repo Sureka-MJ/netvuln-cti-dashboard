@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NetVuln & CTI Dashboard</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <button class="theme-toggle" onclick="toggleTheme()" id="themeBtn">Light Mode</button>
+      <h1>NetVuln & CTI Dashboard</h1>
+      <p>Lightweight Network Vulnerability Scanner & Threat Intelligence Lookup</p>
+    </header>
+
+    <!-- Live KPI Summary Cards -->
+    <div class="kpi-grid">
+      <div class="kpi-card"><span>Total</span><strong id="kpiTotal">0</strong></div>
+      <div class="kpi-card"><span>High Risk</span><strong class="high" id="kpiHigh">0</strong></div>
+      <div class="kpi-card"><span>Medium Risk</span><strong class="medium" id="kpiMedium">0</strong></div>
+      <div class="kpi-card"><span>Low Risk</span><strong class="low" id="kpiLow">0</strong></div>
+    </div>
+
+    <!-- Live Risk Doughnut Chart -->
+    <div style="max-width: 240px; margin: 12px auto 6px;">
+      <canvas id="riskChart"></canvas>
+    </div>
+
+    <div class="tabs">
+      <button class="tab-btn active" onclick="openTab('scannerTab', this)">Port Scanner</button>
+      <button class="tab-btn" onclick="openTab('ctiTab', this)">CTI IP Lookup</button>
+    </div>
+
+    <!-- Port Scanner Tab -->
+    <section id="scannerTab" class="tab-panel active">
+      <h2>Safe Port Scanner</h2>
+      <div class="input-row">
+        <input type="text" id="targetInput" value="127.0.0.1" placeholder="Enter target IP (e.g., 127.0.0.1)" />
+        <button id="scanBtn" onclick="runScan()">Scan Ports</button>
+        <button class="btn-secondary" onclick="clearResults('scanResult')">Clear</button>
+      </div>
+      <div class="chip-row">
+        <button class="chip" onclick="setInput('targetInput', '127.0.0.1')">127.0.0.1 (Localhost)</button>
+        <button class="chip" onclick="setInput('targetInput', 'localhost')">localhost</button>
+      </div>
+      <div id="scanResult" class="result-box">Results will appear here...</div>
+      <div class="action-bar">
+        <a href="/api/export/scan" class="action-link">Download Scan Report (CSV)</a>
+        <button class="action-link" onclick="copyText('scanResult', this)">Copy Summary</button>
+      </div>
+    </section>
+
+    <!-- CTI IP Lookup Tab -->
+    <section id="ctiTab" class="tab-panel">
+      <h2>CTI IP Reputation Lookup</h2>
+      <div class="input-row">
+        <input type="text" id="ipInput" placeholder="Enter IP (e.g., 8.8.8.8)" />
+        <button id="ctiBtn" onclick="runCti()">Check IP</button>
+        <button class="btn-secondary" onclick="clearResults('ctiResult')">Clear</button>
+      </div>
+      <div class="chip-row">
+        <button class="chip" onclick="setInput('ipInput', '8.8.8.8')">8.8.8.8 (Safe)</button>
+        <button class="chip" onclick="setInput('ipInput', '185.220.101.1')">185.220.101.1 (Flagged)</button>
+        <button class="chip" onclick="setInput('ipInput', '45.155.205.233')">45.155.205.233 (Suspicious)</button>
+      </div>
+      <div id="ctiResult" class="result-box">Enter an IP address to check its risk level...</div>
+      <div class="action-bar">
+        <button class="action-link" onclick="copyText('ctiResult', this)">Copy Summary</button>
+      </div>
+
+      <hr style="border-color:#334155; margin:20px 0;" />
+      <h2>Batch Packet Log Upload (CSV)</h2>
+      <div class="input-row">
+        <input type="file" id="csvFileInput" accept=".csv" style="color:#cbd5e1;" />
+        <button id="csvBtn" onclick="uploadCsvLog()">Analyze CSV</button>
+        <button class="btn-secondary" onclick="clearResults('csvResult')">Clear</button>
+      </div>
+      <div id="csvResult" class="result-box">Upload a CSV with an <strong>ip</strong> or <strong>dst_ip</strong> column...</div>
+      <div class="action-bar">
+        <a href="/api/export/cti" class="action-link">Download CTI Report (CSV)</a>
+        <button class="action-link" onclick="copyText('csvResult', this)">Copy Summary</button>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    function openTab(tabId, btn) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      document.getElementById(tabId).classList.add('active');
+      btn.classList.add('active');
+    }
+
+    function setInput(inputId, value) {
+      document.getElementById(inputId).value = value;
+    }
+
+    function setLoading(btnId, isLoading, loadingText, defaultText) {
+      const btn = document.getElementById(btnId);
+      btn.disabled = isLoading;
+      btn.textContent = isLoading ? loadingText : defaultText;
+    }
+
+    function updateKPIs(high, medium, low) {
+      document.getElementById('kpiTotal').textContent = high + medium + low;
+      document.getElementById('kpiHigh').textContent = high;
+      document.getElementById('kpiMedium').textContent = medium;
+      document.getElementById('kpiLow').textContent = low;
+      updateRiskChart(high, medium, low);
+    }
+
+    function clearResults(boxId) {
+      document.getElementById(boxId).innerHTML = 'Results cleared.';
+      updateKPIs(0, 0, 0);
+    }
+
+    async function copyText(boxId, btn) {
+      const text = document.getElementById(boxId).innerText.trim();
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+        const orig = btn.textContent;
+        btn.textContent = 'Copied!';
+        setTimeout(() => (btn.textContent = orig), 1500);
+      } catch (err) {
+        alert('Copy failed: ' + err);
+      }
+    }
+
+    async function runScan() {
+      const target = document.getElementById('targetInput').value.trim();
+      const box = document.getElementById('scanResult');
+      setLoading('scanBtn', true, 'Scanning...', 'Scan Ports');
+      box.innerHTML = 'Scanning ' + target + '...';
+
+      try {
+        const res = await fetch('/api/scan', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ target })
+        });
+        const data = await res.json();
+        if (data.error) {
+          box.innerHTML = '<span class="high">Error: ' + data.error + '</span>';
+          return;
+        }
+        if (!data.open_ports.length) {
+          box.innerHTML = 'No common open ports found on <strong>' + data.target + '</strong>.';
+          updateKPIs(0, 0, 0);
+          return;
+        }
+        let html = '<table><tr><th>Port</th><th>Service</th><th>Risk</th><th>Recommendation</th></tr>';
+        const counts = { High: 0, Medium: 0, Low: 0 };
+        data.open_ports.forEach(p => {
+          const riskClass = p.risk === 'High' ? 'high' : p.risk === 'Medium' ? 'medium' : 'low';
+          if (counts[p.risk] !== undefined) counts[p.risk]++;
+          html += `<tr>
+            <td>${p.port}</td>
+            <td>${p.service}</td>
+            <td class="${riskClass}">${p.risk}</td>
+            <td>${p.recommendation}</td>
+          </tr>`;
+        });
+        html += '</table>';
+        box.innerHTML = html;
+        updateKPIs(counts.High, counts.Medium, counts.Low);
+      } catch (err) {
+        box.innerHTML = '<span class="high">Request failed: ' + err + '</span>';
+      } finally {
+        setLoading('scanBtn', false, 'Scanning...', 'Scan Ports');
+      }
+    }
+
+    async function runCti() {
+      const ip = document.getElementById('ipInput').value.trim();
+      const box = document.getElementById('ctiResult');
+      setLoading('ctiBtn', true, 'Checking...', 'Check IP');
+      box.innerHTML = 'Checking reputation for ' + ip + '...';
+
+      try {
+        const res = await fetch('/api/cti', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ ip })
+        });
+        const data = await res.json();
+        if (data.error) {
+          box.innerHTML = '<span class="high">Error: ' + data.error + '</span>';
+          return;
+        }
+        const cls = data.risk === 'High' ? 'high' : data.risk === 'Medium' ? 'medium' : 'low';
+        box.innerHTML = `
+          <p><strong>IP:</strong> ${data.ip}</p>
+          <p><strong>Risk Level:</strong> <span class="${cls}">${data.risk}</span> (${data.score}/100)</p>
+          <p><strong>Total Reports:</strong> ${data.reports}</p>
+          <p><strong>Country:</strong> ${data.country}</p>
+          <p class="muted"><strong>Source:</strong> ${data.source}</p>
+        `;
+        updateKPIs(
+          data.risk === 'High' ? 1 : 0,
+          data.risk === 'Medium' ? 1 : 0,
+          data.risk === 'Low' ? 1 : 0
+        );
+      } catch (err) {
+        box.innerHTML = '<span class="high">Request failed: ' + err + '</span>';
+      } finally {
+        setLoading('ctiBtn', false, 'Checking...', 'Check IP');
+      }
+    }
+
+    async function uploadCsvLog() {
+      const fileInput = document.getElementById('csvFileInput');
+      const box = document.getElementById('csvResult');
+
+      if (!fileInput.files.length) {
+        box.innerHTML = '<span class="high">Please select a .csv file first.</span>';
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', fileInput.files[0]);
+      setLoading('csvBtn', true, 'Analyzing...', 'Analyze CSV');
+      box.innerHTML = 'Analyzing unique IPs in CSV...';
+
+      try {
+        const res = await fetch('/api/cti/upload', {
+          method: 'POST',
+          body: formData
+        });
+        const data = await res.json();
+        if (data.error) {
+          box.innerHTML = '<span class="high">Error: ' + data.error + '</span>';
+          return;
+        }
+        if (!data.results.length) {
+          box.innerHTML = 'No IP addresses found in column <strong>' + data.column_used + '</strong>.';
+          updateKPIs(0, 0, 0);
+          return;
+        }
+        let html = `<p class="muted">Read from column: <strong>${data.column_used}</strong></p>`;
+        html += '<table><tr><th>IP</th><th>Risk</th><th>Score</th><th>Reports</th><th>Country</th></tr>';
+        const counts = { High: 0, Medium: 0, Low: 0 };
+        data.results.forEach(item => {
+          const cls = item.risk === 'High' ? 'high' : item.risk === 'Medium' ? 'medium' : 'low';
+          if (counts[item.risk] !== undefined) counts[item.risk]++;
+          html += `<tr>
+            <td>${item.ip}</td>
+            <td class="${cls}">${item.risk}</td>
+            <td>${item.score}/100</td>
+            <td>${item.reports}</td>
+            <td>${item.country}</td>
+          </tr>`;
+        });
+        html += '</table>';
+        box.innerHTML = html;
+        updateKPIs(counts.High, counts.Medium, counts.Low);
+      } catch (err) {
+        box.innerHTML = '<span class="high">Upload failed: ' + err + '</span>';
+      } finally {
+        setLoading('csvBtn', false, 'Analyzing...', 'Analyze CSV');
+      }
+    }
+
+    let riskChartInstance = null;
+
+    function updateRiskChart(high, medium, low) {
+      const ctx = document.getElementById('riskChart').getContext('2d');
+      if (riskChartInstance) {
+        riskChartInstance.destroy();
+      }
+      riskChartInstance = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['High', 'Medium', 'Low'],
+          datasets: [{
+            data: [high, medium, low],
+            backgroundColor: ['#f87171', '#fbbf24', '#4ade80'],
+            borderColor: document.body.classList.contains('light-mode') ? '#ffffff' : '#1e293b',
+            borderWidth: 2
+          }]
+        },
+        options: {
+          responsive: true,
+          plugins: {
+            legend: {
+              position: 'bottom',
+              labels: { color: document.body.classList.contains('light-mode') ? '#334155' : '#cbd5e1' }
+            }
+          }
+        }
+      });
+    }
+
+    function toggleTheme() {
+      const isLight = document.body.classList.toggle('light-mode');
+      document.getElementById('themeBtn').textContent = isLight ? 'Dark Mode' : 'Light Mode';
+      localStorage.setItem('theme', isLight ? 'light' : 'dark');
+      const h = parseInt(document.getElementById('kpiHigh').textContent) || 0;
+      const m = parseInt(document.getElementById('kpiMedium').textContent) || 0;
+      const l = parseInt(document.getElementById('kpiLow').textContent) || 0;
+      updateRiskChart(h, m, l);
+    }
+
+    // Load saved theme & initial starter state
+    if (localStorage.getItem('theme') === 'light') {
+      document.body.classList.add('light-mode');
+      document.getElementById('themeBtn').textContent = 'Dark Mode';
+    }
+    updateKPIs(1, 2, 1);
+  </script>
+</body>
+</html>

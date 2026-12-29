@@ -1,0 +1,281 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+body {
+  background: #0f172a;
+  color: #e2e8f0;
+  min-height: 100vh;
+  padding: 40px 16px;
+}
+
+.container {
+  max-width: 760px;
+  margin: 0 auto;
+  background: #1e293b;
+  border-radius: 12px;
+  padding: 28px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+header h1 {
+  font-size: 1.8rem;
+  color: #38bdf8;
+}
+
+header p {
+  margin-top: 6px;
+  color: #94a3b8;
+  font-size: 0.95rem;
+}
+
+.tabs {
+  display: flex;
+  gap: 10px;
+  margin: 24px 0 18px;
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px 14px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.tab-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #38bdf8;
+}
+
+.tab-panel {
+  display: none;
+}
+
+.tab-panel.active {
+  display: block;
+}
+
+.tab-panel h2 {
+  font-size: 1.15rem;
+  margin-bottom: 12px;
+}
+
+.input-row {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+input[type="text"] {
+  flex: 1;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #f8fafc;
+}
+
+button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #38bdf8;
+  color: #0f172a;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+button:hover {
+  background: #7dd3fc;
+}
+
+.result-box {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 16px;
+  min-height: 80px;
+  line-height: 1.7;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+th, td {
+  text-align: left;
+  padding: 8px 10px;
+  border-bottom: 1px solid #334155;
+}
+
+.high { color: #f87171; font-weight: 700; }
+.medium { color: #fbbf24; font-weight: 700; }
+.low { color: #4ade80; font-weight: 700; }
+.muted { color: #94a3b8; font-size: 0.85rem; margin-top: 6px; }
+/* Theme Toggle Button */
+.theme-toggle {
+  float: right;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  border-radius: 6px;
+  border: 1px solid #334155;
+  background: transparent;
+  color: #38bdf8;
+  cursor: pointer;
+}
+
+/* Light Mode Overrides */
+body.light-mode {
+  background: #f1f5f9;
+  color: #0f172a;
+}
+
+body.light-mode .container {
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
+}
+
+body.light-mode header p,
+body.light-mode .muted {
+  color: #475569;
+}
+
+body.light-mode .tab-btn {
+  background: #f8fafc;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+body.light-mode .tab-btn.active {
+  background: #0284c7;
+  color: #ffffff;
+  border-color: #0284c7;
+}
+
+body.light-mode input[type="text"],
+body.light-mode .result-box {
+  background: #f8fafc;
+  color: #0f172a;
+  border-color: #cbd5e1;
+}
+
+body.light-mode th,
+body.light-mode td {
+  border-bottom-color: #e2e8f0;
+}
+
+body.light-mode .theme-toggle {
+  border-color: #cbd5e1;
+  color: #0284c7;
+}
+/* KPI Summary Cards */
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin: 16px 0 8px;
+}
+
+.kpi-card {
+  background: #0f172a;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 10px;
+  text-align: center;
+}
+
+.kpi-card span {
+  display: block;
+  font-size: 0.78rem;
+  color: #94a3b8;
+  margin-bottom: 4px;
+}
+
+.kpi-card strong {
+  font-size: 1.35rem;
+}
+
+/* Quick-Fill Chips */
+.chip-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 12px;
+}
+
+.chip {
+  padding: 4px 10px;
+  font-size: 0.78rem;
+  border-radius: 999px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #38bdf8;
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: #38bdf8;
+}
+
+/* Utility Buttons */
+.btn-secondary {
+  background: #334155 !important;
+  color: #e2e8f0 !important;
+}
+
+.btn-secondary:hover {
+  background: #475569 !important;
+}
+
+.action-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+}
+
+.action-link {
+  color: #38bdf8;
+  font-weight: 600;
+  text-decoration: none;
+  font-size: 0.9rem;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+}
+
+.action-link:hover {
+  text-decoration: underline;
+}
+
+/* Light Mode Additions */
+body.light-mode .kpi-card,
+body.light-mode .chip {
+  background: #f8fafc;
+  border-color: #cbd5e1;
+  color: #0284c7;
+}
+
+body.light-mode .kpi-card span {
+  color: #475569;
+}
+
+body.light-mode .btn-secondary {
+  background: #e2e8f0 !important;
+  color: #0f172a !important;
+}
+.tab-btn.active {
+  color: #0f172a;
+  font-weight: 700;
+}
